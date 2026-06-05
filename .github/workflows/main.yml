@@ -8,15 +8,30 @@ jobs:
     steps:
       - name: Configure Core RDP Settings
         run: |
+          $ErrorActionPreference = 'Stop'
+
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0 -Force
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 0 -Force
           Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "SecurityLayer" -Value 0 -Force
-          netsh advfirewall firewall delete rule name="RDP-Tailscale"
+
+          netsh advfirewall firewall delete rule name="RDP-Tailscale" 2>$null
           netsh advfirewall firewall add rule name="RDP-Tailscale" dir=in action=allow protocol=TCP localport=3389
+          if ($LASTEXITCODE -ne 0) {
+              Write-Error "Failed to add firewall rule for RDP"
+              exit 1
+          }
+
           Restart-Service -Name TermService -Force
+          $svc = Get-Service -Name TermService
+          if ($svc.Status -ne 'Running') {
+              Write-Error "TermService failed to start, status: $($svc.Status)"
+              exit 1
+          }
 
       - name: Create RDP User with Static Password
         run: |
+          $ErrorActionPreference = 'Stop'
+
           $password = "admin@123"
           $securePass = ConvertTo-SecureString $password -AsPlainText -Force
 
@@ -24,43 +39,91 @@ jobs:
               New-LocalUser -Name "TOOLBOXLAP" -Password $securePass -AccountNeverExpires
           }
 
-          Add-LocalGroupMember -Group "Administrators" -Member "TOOLBOXLAP"
-          Add-LocalGroupMember -Group "Remote Desktop Users" -Member "TOOLBOXLAP"
-
-          echo "RDP_CREDS=User: TOOLBOXLAP | Password: $password" >> $env:GITHUB_ENV
-
           if (-not (Get-LocalUser -Name "TOOLBOXLAP")) {
               Write-Error "User creation failed"
               exit 1
           }
 
+          Add-LocalGroupMember -Group "Administrators" -Member "TOOLBOXLAP" -ErrorAction SilentlyContinue
+          Add-LocalGroupMember -Group "Remote Desktop Users" -Member "TOOLBOXLAP" -ErrorAction SilentlyContinue
+
+          $adminMembers = Get-LocalGroupMember -Group "Administrators" | Where-Object { $_.Name -like '*TOOLBOXLAP' }
+          $rdpMembers = Get-LocalGroupMember -Group "Remote Desktop Users" | Where-Object { $_.Name -like '*TOOLBOXLAP' }
+          if (-not $adminMembers -or -not $rdpMembers) {
+              Write-Error "Failed to add TOOLBOXLAP to required groups"
+              exit 1
+          }
+
+          echo "RDP_CREDS=User: TOOLBOXLAP | Password: $password" >> $env:GITHUB_ENV
+
       - name: Install Tailscale
         run: |
+          $ErrorActionPreference = 'Stop'
+
           $tsUrl = "https://pkgs.tailscale.com/stable/tailscale-setup-1.82.0-amd64.msi"
           $installerPath = "$env:TEMP\tailscale.msi"
 
-          Invoke-WebRequest -Uri $tsUrl -OutFile $installerPath
-          Start-Process msiexec.exe -ArgumentList "/i", "`"$installerPath`"", "/quiet", "/norestart" -Wait
-          Remove-Item $installerPath -Force
+          try {
+              Invoke-WebRequest -Uri $tsUrl -OutFile $installerPath -UseBasicParsing
+          } catch {
+              Write-Error "Failed to download Tailscale installer: $_"
+              exit 1
+          }
+
+          $process = Start-Process msiexec.exe -ArgumentList "/i", "`"$installerPath`"", "/quiet", "/norestart" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+              Write-Error "Tailscale MSI installation failed with exit code $($process.ExitCode)"
+              exit 1
+          }
+
+          Remove-Item $installerPath -Force -ErrorAction SilentlyContinue
+
+          $tsExe = "$env:ProgramFiles\Tailscale\tailscale.exe"
+          if (-not (Test-Path $tsExe)) {
+              Write-Error "Tailscale executable not found at $tsExe after installation"
+              exit 1
+          }
 
       - name: Establish Tailscale Connection
         run: |
-          & "$env:ProgramFiles\Tailscale\tailscale.exe" up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=gh-runner-$env:GITHUB_RUN_ID
+          $ErrorActionPreference = 'Stop'
+
+          $tsExe = "$env:ProgramFiles\Tailscale\tailscale.exe"
+          if (-not (Test-Path $tsExe)) {
+              Write-Error "Tailscale executable not found at $tsExe"
+              exit 1
+          }
+
+          & $tsExe up --authkey=${{ secrets.TAILSCALE_AUTH_KEY }} --hostname=gh-runner-$env:GITHUB_RUN_ID
+          if ($LASTEXITCODE -ne 0) {
+              Write-Error "Tailscale failed to connect (exit code $LASTEXITCODE)"
+              exit 1
+          }
+
           $tsIP = $null
           $retries = 0
           while (-not $tsIP -and $retries -lt 10) {
-              $tsIP = & "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4
+              $tsIP = (& $tsExe ip -4 2>&1) | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' }
               Start-Sleep -Seconds 5
               $retries++
           }
           if (-not $tsIP) {
-              Write-Error "Tailscale IP not assigned. Exiting."
+              Write-Error "Tailscale IP not assigned after $retries retries"
               exit 1
           }
+
+          $tsIP = $tsIP.Trim()
           echo "TAILSCALE_IP=$tsIP" >> $env:GITHUB_ENV
 
       - name: Verify RDP Accessibility
         run: |
+          $ErrorActionPreference = 'Stop'
+
+          if (-not $env:TAILSCALE_IP) {
+              Write-Error "TAILSCALE_IP environment variable is not set"
+              exit 1
+          }
+
           Write-Host "Tailscale IP: $env:TAILSCALE_IP"
           $testResult = Test-NetConnection -ComputerName $env:TAILSCALE_IP -Port 3389
           if (-not $testResult.TcpTestSucceeded) {
