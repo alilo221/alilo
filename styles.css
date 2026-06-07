@@ -58,8 +58,8 @@
 }
 
 [data-theme="dark"] .hero-image {
-  background: linear-gradient(135deg, #064e3b 0%, #0c4a6e 50%, #1e293b 100%);
-  border-color: var(--border);
+  background: rgba(30, 41, 59, 0.4);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 [data-theme="dark"] .site-nav {
@@ -284,6 +284,34 @@ a {
   background: var(--gradient-light);
   position: relative;
   overflow: hidden;
+  min-height: 100vh;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.1s ease-out;
+}
+
+.hero-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.75) 0%, rgba(8, 145, 178, 0.65) 100%);
+  pointer-events: none;
+}
+
+[data-theme="dark"] .hero-overlay {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(6, 78, 59, 0.7) 100%);
 }
 
 .hero-section::before {
@@ -293,8 +321,9 @@ a {
   left: -20%;
   width: 60%;
   height: 200%;
-  background: radial-gradient(circle, rgba(5, 150, 105, 0.05) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 70%);
   pointer-events: none;
+  z-index: 2;
 }
 
 .hero-section::after {
@@ -304,8 +333,9 @@ a {
   right: -10%;
   width: 40%;
   height: 150%;
-  background: radial-gradient(circle, rgba(8, 145, 178, 0.04) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, transparent 70%);
   pointer-events: none;
+  z-index: 2;
 }
 
 .hero-content {
@@ -314,7 +344,22 @@ a {
   gap: 3rem;
   align-items: center;
   position: relative;
-  z-index: 1;
+  z-index: 3;
+}
+
+.hero-text h1,
+.hero-text p,
+.hero-text .eyebrow {
+  color: #ffffff;
+}
+
+.hero-text p {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.hero-text .eyebrow {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(10px);
 }
 
 .hero-text .eyebrow,
@@ -363,12 +408,14 @@ a {
 
 .hero-image {
   min-height: 380px;
-  background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 50%, #ffffff 100%);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-radius: 2rem;
   position: relative;
   padding: 2rem;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid rgba(226, 232, 240, 0.5);
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .card-stats {
@@ -378,12 +425,15 @@ a {
 }
 
 .card-stats div {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-radius: var(--radius);
   padding: 1.2rem 1.4rem;
-  box-shadow: var(--shadow);
-  border: 1px solid var(--border);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   transition: transform var(--transition), box-shadow var(--transition);
+  color: #ffffff;
 }
 
 .card-stats div:hover {
@@ -395,10 +445,8 @@ a {
   display: block;
   font-size: 1.8rem;
   margin-bottom: 0.2rem;
-  background: var(--gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
 }
 
 /* Sections */
