@@ -350,6 +350,31 @@ function setupSmoothScroll() {
   });
 }
 
+// Dark Mode Toggle
+function setupDarkMode() {
+  const toggle = document.querySelector('#theme-toggle');
+  if (!toggle) return;
+
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    toggle.querySelector('i').className = 'fas fa-sun';
+  }
+
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (isDark) {
+      document.documentElement.removeAttribute('data-theme');
+      toggle.querySelector('i').className = 'fas fa-moon';
+      localStorage.setItem('theme', 'light');
+    } else {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      toggle.querySelector('i').className = 'fas fa-sun';
+      localStorage.setItem('theme', 'dark');
+    }
+  });
+}
+
 // Initialize
 function init() {
   if (document.querySelector('#car-title')) {
@@ -364,6 +389,7 @@ function init() {
   setupHeaderScroll();
   setupFAQ();
   setupSmoothScroll();
+  setupDarkMode();
 }
 
 window.addEventListener('DOMContentLoaded', init);
