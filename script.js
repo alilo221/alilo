@@ -350,6 +350,52 @@ function setupSmoothScroll() {
   });
 }
 
+// Dark Mode Toggle
+function setupDarkMode() {
+  const toggle = document.querySelector('#theme-toggle');
+  if (!toggle) return;
+
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    toggle.querySelector('i').className = 'fas fa-sun';
+  }
+
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    if (isDark) {
+      document.documentElement.removeAttribute('data-theme');
+      toggle.querySelector('i').className = 'fas fa-moon';
+      localStorage.setItem('theme', 'light');
+    } else {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      toggle.querySelector('i').className = 'fas fa-sun';
+      localStorage.setItem('theme', 'dark');
+    }
+  });
+}
+
+// Hero Parallax & Fade-out
+function setupHeroParallax() {
+  const heroBg = document.querySelector('#hero-bg');
+  const heroSection = document.querySelector('.hero-section');
+  if (!heroBg || !heroSection) return;
+
+  const heroHeight = heroSection.offsetHeight;
+
+  window.addEventListener('scroll', () => {
+    const scrollY = window.pageYOffset;
+    if (scrollY > heroHeight) return;
+
+    const progress = scrollY / heroHeight;
+    const translateY = scrollY * 0.4;
+    const opacity = 1 - progress * 1.2;
+
+    heroBg.style.transform = `translateY(${translateY}px) scale(1.05)`;
+    heroBg.style.opacity = Math.max(0, opacity);
+  }, { passive: true });
+}
+
 // Initialize
 function init() {
   if (document.querySelector('#car-title')) {
@@ -364,6 +410,8 @@ function init() {
   setupHeaderScroll();
   setupFAQ();
   setupSmoothScroll();
+  setupDarkMode();
+  setupHeroParallax();
 }
 
 window.addEventListener('DOMContentLoaded', init);
